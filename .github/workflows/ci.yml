@@ -41,6 +41,7 @@ jobs:
           php tests/test-seo.php
           php tests/test-push-endpoint.php
           php tests/test-migrate-keep.php
+          php tests/test-admin-dates.php
 
   standards:
     name: Coding standards

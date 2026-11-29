@@ -133,6 +133,40 @@ class Bsrep_Admin {
 	}
 
 	/**
+	 * A stored UTC time, shown the way WordPress shows dates.
+	 *
+	 * Uses the site's own date_format and time_format (Settings, General) and
+	 * its timezone, through wp_date(), so it reads like the rest of wp-admin:
+	 * "November 29, 2026 10:03 am" on the default settings. Jason, November 29,
+	 * 2026. A value in neither stored shape is returned as it is, never as a
+	 * wrong date.
+	 *
+	 * @param mixed $value 'Y-m-d H:i:s' in UTC, or ISO 8601 with an offset.
+	 * @return string
+	 */
+	public static function display_date( $value ) {
+		$value = trim( (string) $value );
+
+		// The two shapes this plugin stores, and only those. strtotime() would
+		// read almost anything as some date, and a wrong date on this screen is
+		// worse than the raw string.
+		$utc  = new DateTimeZone( 'UTC' );
+		$date = DateTimeImmutable::createFromFormat( '!Y-m-d H:i:s', $value, $utc );
+
+		if ( false === $date || $date->format( 'Y-m-d H:i:s' ) !== $value ) {
+			$date = DateTimeImmutable::createFromFormat( DATE_ATOM, $value );
+
+			if ( false === $date || $date->format( DATE_ATOM ) !== $value ) {
+				return $value;
+			}
+		}
+
+		$format = trim( get_option( 'date_format', 'F j, Y' ) . ' ' . get_option( 'time_format', 'g:i a' ) );
+
+		return (string) wp_date( $format, $date->getTimestamp() );
+	}
+
+	/**
 	 * Render the screen.
 	 *
 	 * @return void
@@ -169,7 +203,7 @@ class Bsrep_Admin {
 						<td>
 							<?php
 							echo $coverage
-								? esc_html( $coverage . ' UTC' )
+								? esc_html( self::display_date( $coverage ) )
 								: esc_html__( 'Nothing yet. The log starts from the day this plugin was installed and cannot recover history from before it.', 'bs-site-report' );
 							?>
 						</td>
@@ -179,7 +213,7 @@ class Bsrep_Admin {
 						<td>
 							<?php
 							echo $scan
-								? esc_html( $scan['completed_at'] . ' UTC, ' . (int) $scan['totals']['pages_scanned'] . ' pages' )
+								? esc_html( self::display_date( $scan['completed_at'] ) . ', ' . (int) $scan['totals']['pages_scanned'] . ' pages' )
 								: esc_html__( 'Never run.', 'bs-site-report' );
 							?>
 						</td>
@@ -189,7 +223,7 @@ class Bsrep_Admin {
 						<td>
 							<?php
 							echo is_array( $last )
-								? esc_html( $last['at'] . ' — ' . $last['message'] )
+								? esc_html( self::display_date( $last['at'] ) . ' — ' . $last['message'] )
 								: esc_html__( 'Never.', 'bs-site-report' );
 							?>
 						</td>

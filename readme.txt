@@ -4,7 +4,7 @@ Tags: reporting, maintenance, analytics, accessibility
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.12
+Stable tag: 0.1.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,6 +30,12 @@ configured sends nothing anywhere.
 4. Tools > Biscuit Site Report.
 
 == Changelog ==
+
+= 0.1.13 =
+* Changed: the dates under "What has been recorded" (oldest event, last
+  structure scan, last push) print the way WordPress prints dates, through
+  wp_date() with the site's own date and time formats and timezone, instead of
+  raw UTC strings. A stored value in neither expected shape prints as it is.
 
 = 0.1.12 =
 * Fixed: a WP Migrate database push or pull no longer overwrites this site's
