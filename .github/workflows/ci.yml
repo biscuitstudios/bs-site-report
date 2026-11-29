@@ -40,6 +40,7 @@ jobs:
           php tests/test-accessibility.php
           php tests/test-seo.php
           php tests/test-push-endpoint.php
+          php tests/test-migrate-keep.php
 
   standards:
     name: Coding standards

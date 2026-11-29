@@ -20,6 +20,40 @@ class Bsrep_Plugin {
 	protected static $instance = null;
 
 	/**
+	 * Options that describe this site rather than the database it came from,
+	 * kept on the receiving site through a WP Migrate push or pull.
+	 *
+	 * A database push from Local to live on November 29, 2026 replaced live's
+	 * shared secret with the Local copy's, and every push after it was refused
+	 * with a 401. WP Migrate keeps a short list of the destination's own options
+	 * across a migration (blog_public is on it) and lets a plugin add to that
+	 * list through wpmdb_preserved_options. Jason, November 29, 2026.
+	 *
+	 * - The secret and receiver address: the pairing with the receiver.
+	 * - The last push: what this site last sent, not what Local last sent.
+	 * - The version map and install date: the versions installed on this
+	 *   site's disk and when logging began here. Files do not travel with a
+	 *   database push, so a migrated map would log false updates on the next
+	 *   sweep.
+	 * - The scan result and state: a scan of this site's own pages.
+	 *
+	 * Not covered: the bsrep_events table, which WP Migrate replaces whole.
+	 * Leave it out of the push profile. Only options already on the receiving
+	 * site are kept; a site without them takes the incoming values.
+	 *
+	 * @var string[]
+	 */
+	const MIGRATE_KEEP = array(
+		Bsrep_Push::SECRET_OPTION,
+		Bsrep_Push::URL_OPTION,
+		Bsrep_Push::LAST_OPTION,
+		Bsrep_Watcher::MAP_OPTION,
+		'bsrep_installed_at',
+		Bsrep_Scanner::RESULT_OPTION,
+		Bsrep_Scanner::STATE_OPTION,
+	);
+
+	/**
 	 * Get the instance.
 	 *
 	 * @return Bsrep_Plugin
@@ -44,6 +78,11 @@ class Bsrep_Plugin {
 		// itself. That is the documented constraint in THEME-RULES.md and it is the
 		// failure the whole class exists to fix, so it must not be re-created here.
 		( new Bsrep_Updater( BSREP_FILE ) )->init();
+
+		// Also outside the gate. WP Migrate finalizes on the receiving site in an
+		// admin-ajax request, which is admin today, but nothing about this filter
+		// should depend on how another vendor routes its requests.
+		add_filter( 'wpmdb_preserved_options', array( __CLASS__, 'keep_on_migrate' ) );
 
 		// Registering an action is cheap and these hooks only ever fire in admin,
 		// cron or CLI, so they cost a front end request nothing.
@@ -73,6 +112,22 @@ class Bsrep_Plugin {
 			require_once BSREP_DIR . 'includes/class-bsrep-cli.php';
 			WP_CLI::add_command( 'bsrep', 'Bsrep_CLI' );
 		}
+	}
+
+	/**
+	 * Add this site's own options to WP Migrate's keep list.
+	 *
+	 * @param mixed $options Option names WP Migrate will keep.
+	 * @return mixed
+	 */
+	public static function keep_on_migrate( $options ) {
+		// Another plugin returning something odd must not lose WP Migrate's own
+		// list, so anything but an array goes back untouched.
+		if ( ! is_array( $options ) ) {
+			return $options;
+		}
+
+		return array_values( array_unique( array_merge( $options, self::MIGRATE_KEEP ) ) );
 	}
 
 	/**

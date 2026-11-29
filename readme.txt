@@ -4,7 +4,7 @@ Tags: reporting, maintenance, analytics, accessibility
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.11
+Stable tag: 0.1.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,6 +30,15 @@ configured sends nothing anywhere.
 4. Tools > Biscuit Site Report.
 
 == Changelog ==
+
+= 0.1.12 =
+* Fixed: a WP Migrate database push or pull no longer overwrites this site's
+  pairing with the receiver. The shared secret, receiver URL, last push, the
+  version map, the install date and the structure scan are added to WP
+  Migrate's list of options the receiving site keeps. Before this, pushing a
+  Local database to live replaced live's secret and every push after it was
+  refused with a 401. The plugin's update log table is not covered: leave
+  wp_bsrep_events out of the push profile.
 
 = 0.1.11 =
 * Changed: the Receiver URL field is full width, and on a new install it is
