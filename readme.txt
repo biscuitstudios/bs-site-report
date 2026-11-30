@@ -4,7 +4,7 @@ Tags: reporting, maintenance, analytics, accessibility
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.13
+Stable tag: 0.1.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,6 +30,15 @@ configured sends nothing anywhere.
 4. Tools > Biscuit Site Report.
 
 == Changelog ==
+
+= 0.1.14 =
+* Fixed: WP 2FA is recognised in any folder, matched by its main file name,
+  wp-2fa.php, in the active plugins and, on multisite, the network-active list.
+  The premium build installs as wp-2fa-premium/wp-2fa.php and was reported as
+  no two-factor plugin. The payload's two_factor block now carries plugin_file,
+  the path that matched.
+* Changed: when no recognised two-factor plugin is active, users_configured is
+  null with the reason in note, not 0.
 
 = 0.1.13 =
 * Changed: the dates under "What has been recorded" (oldest event, last

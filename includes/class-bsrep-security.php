@@ -20,12 +20,17 @@ defined( 'ABSPATH' ) || exit;
 class Bsrep_Security {
 
 	/**
-	 * Two-factor plugins worth recognising, by plugin file.
+	 * Two-factor plugins worth recognising.
+	 *
+	 * A key with a slash is a plugin path and matches exactly. A key without one is
+	 * a main file name and matches in any folder, because a plugin's folder is not
+	 * fixed: WP 2FA's premium build installs as wp-2fa-premium/wp-2fa.php, which
+	 * an exact match on wp-2fa/wp-2fa.php missed on biscuitstudios.com until 0.1.14.
 	 *
 	 * @var array
 	 */
 	protected $two_factor_plugins = array(
-		'wp-2fa/wp-2fa.php'                              => 'WP 2FA',
+		'wp-2fa.php'                                     => 'WP 2FA',
 		'two-factor/two-factor.php'                      => 'Two Factor',
 		'wordfence-login-security/wordfence-login-security.php' => 'Wordfence Login Security',
 		'miniorange-2-factor-authentication/miniorange_2_factor_settings.php' => 'miniOrange 2FA',
@@ -114,45 +119,75 @@ class Bsrep_Security {
 	 * @return array
 	 */
 	protected function two_factor() {
-		$active = array();
+		$match = $this->find_two_factor_plugin();
 
-		foreach ( $this->two_factor_plugins as $file => $label ) {
-			if ( is_plugin_active( $file ) ) {
-				$active[ $file ] = $label;
-			}
-		}
-
-		if ( empty( $active ) ) {
+		if ( null === $match ) {
 			return array(
-				'plugin'          => null,
-				'enabled'         => false,
-				'users_configured' => 0,
-				'note'            => 'No two-factor plugin is active on this site.',
+				'plugin'           => null,
+				'plugin_file'      => null,
+				'enabled'          => false,
+				'users_configured' => null,
+				'note'             => 'No two-factor plugin this report recognises is active on this site, so there is no setup count to read. Recognised: WP 2FA (any folder), Two Factor, Wordfence Login Security, miniOrange 2FA.',
 			);
 		}
-
-		$file  = array_key_first( $active );
-		$label = $active[ $file ];
 
 		$configured = null;
 		$note       = 'Plugin is active. Number of users who have finished setting it up could not be read from this plugin.';
 
-		if ( 'wp-2fa/wp-2fa.php' === $file ) {
+		if ( 'wp-2fa.php' === $match['key'] ) {
 			$configured = $this->count_users_with_meta( 'wp_2fa_enabled_methods' );
 			$note       = 'Counted from the wp_2fa_enabled_methods user meta key that WP 2FA writes when a user completes setup.';
 		}
 
-		if ( 'two-factor/two-factor.php' === $file ) {
+		if ( 'two-factor/two-factor.php' === $match['key'] ) {
 			$configured = $this->count_users_with_meta( '_two_factor_enabled_providers' );
 			$note       = 'Counted from the _two_factor_enabled_providers user meta key.';
 		}
 
 		return array(
-			'plugin'           => $label,
+			'plugin'           => $match['label'],
+			'plugin_file'      => $match['file'],
 			'enabled'          => true,
 			'users_configured' => $configured,
 			'note'             => $note,
 		);
+	}
+
+	/**
+	 * The first recognised two-factor plugin that is active, in list order.
+	 *
+	 * Reads active_plugins, plus the network-active list on multisite, the same
+	 * two lists is_plugin_active() reads. A key without a slash is compared to the
+	 * file name of each active plugin, whole, so my-wp-2fa.php is not wp-2fa.php.
+	 *
+	 * @return array{key:string,label:string,file:string}|null
+	 */
+	protected function find_two_factor_plugin() {
+		$active = (array) get_option( 'active_plugins', array() );
+
+		if ( is_multisite() ) {
+			$active = array_merge( $active, array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) );
+		}
+
+		$active = array_values( array_filter( array_map( 'strval', $active ) ) );
+
+		foreach ( $this->two_factor_plugins as $key => $label ) {
+			foreach ( $active as $file ) {
+				$hit = false === strpos( $key, '/' )
+					? basename( $file ) === $key
+					: $file === $key;
+
+				if ( $hit ) {
+					return array(
+						'key'   => $key,
+						'label' => $label,
+						'file'  => $file,
+					);
+				}
+			}
+		}
+
+		return null;
 	}
 
 	/**
